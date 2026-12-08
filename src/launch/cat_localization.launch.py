@@ -55,24 +55,8 @@ def generate_launch_description():
         }]
     )
 
-    # 3. Camera Pan Mechanism Manager Node
-    # Controls the active rotating plate for 360-degree vision and rearward ArUco tracking
-    camera_pan_node = Node(
-        package='caterpillar_challenge',
-        executable='camera_pan_manager.py',
-        name='camera_pan_manager',
-        output='screen',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'max_pan_speed': 1.57,
-            'control_rate': 50.0,
-            'default_preset': 'forward'
-        }]
-    )
-
     return LaunchDescription([
         declare_use_sim_time,
         ekf_node,
-        aruco_localizer_node,
-        camera_pan_node
+        aruco_localizer_node
     ])

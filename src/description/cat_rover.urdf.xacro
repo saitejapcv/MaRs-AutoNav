@@ -102,9 +102,9 @@
     <link name="${prefix}_leg_link">
       <visual>
         <!-- Cylinder oriented along the diagonal direction -->
-        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="${y_sign * 0.401} ${-x_sign * 0.620} 0"/>
+        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="${y_sign * 0.384} ${-x_sign * 0.750} 0"/>
         <geometry>
-          <cylinder radius="${leg_radius}" length="0.433"/>
+          <cylinder radius="${leg_radius}" length="0.376"/>
         </geometry>
         <material name="aluminum_silver"/>
       </visual>
@@ -117,9 +117,9 @@
         <material name="matte_black"/>
       </visual>
       <collision>
-        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="${y_sign * 0.401} ${-x_sign * 0.620} 0"/>
+        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="${y_sign * 0.384} ${-x_sign * 0.750} 0"/>
         <geometry>
-          <cylinder radius="${leg_radius}" length="0.433"/>
+          <cylinder radius="${leg_radius}" length="0.376"/>
         </geometry>
       </collision>
       <inertial>
@@ -222,86 +222,7 @@
     <origin xyz="0 0 0" rpy="0 0 0"/>
   </joint>
 
-  <!-- ================= SENSOR MAST & ZED 2i CAMERA ================= -->
-  <link name="camera_mast_link">
-    <visual>
-      <origin xyz="0 0 ${mast_height / 2.0}" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="${mast_radius}" length="${mast_height}"/>
-      </geometry>
-      <material name="aluminum_silver"/>
-    </visual>
-    <collision>
-      <origin xyz="0 0 ${mast_height / 2.0}" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="${mast_radius}" length="${mast_height}"/>
-      </geometry>
-    </collision>
-    <inertial>
-      <origin xyz="0 0 ${mast_height / 2.0}" rpy="0 0 0"/>
-      <mass value="0.35"/>
-      <inertia ixx="0.002" ixy="0" ixz="0" iyy="0.002" iyz="0" izz="0.0002"/>
-    </inertial>
-  </link>
-
-  <joint name="camera_mast_joint" type="fixed">
-    <parent link="top_deck_link"/>
-    <child link="camera_mast_link"/>
-    <!-- Mounted near front-center of top deck -->
-    <origin xyz="${chassis_length/2.0 - 0.08} 0 0.006" rpy="0 0 0"/>
-  </joint>
-
-  <!-- ================= ROTATING CAMERA PAN MECHANISM ================= -->
-  <!-- Turntable Plate at Mast Head for 360-degree Situational Awareness & Backside ArUco Tracking -->
-  <link name="camera_pan_plate_link">
-    <visual>
-      <origin xyz="0 0 ${pan_plate_height / 2.0}" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="${pan_plate_radius}" length="${pan_plate_height}"/>
-      </geometry>
-      <material name="aluminum_silver"/>
-    </visual>
-    <!-- Servo Turntable Hub Visual -->
-    <visual>
-      <origin xyz="0 0 ${pan_plate_height + 0.0075}" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="0.022" length="0.015"/>
-      </geometry>
-      <material name="matte_black"/>
-    </visual>
-    <collision>
-      <origin xyz="0 0 ${pan_plate_height / 2.0}" rpy="0 0 0"/>
-      <geometry>
-        <cylinder radius="${pan_plate_radius}" length="${pan_plate_height}"/>
-      </geometry>
-    </collision>
-    <inertial>
-      <origin xyz="0 0 ${pan_plate_height / 2.0}" rpy="0 0 0"/>
-      <mass value="${pan_plate_mass}"/>
-      <inertia ixx="${(pan_plate_mass/12.0) * (3*pan_plate_radius*pan_plate_radius + pan_plate_height*pan_plate_height)}" ixy="0" ixz="0"
-               iyy="${(pan_plate_mass/12.0) * (3*pan_plate_radius*pan_plate_radius + pan_plate_height*pan_plate_height)}" iyz="0"
-               izz="${0.5 * pan_plate_mass * pan_plate_radius * pan_plate_radius}"/>
-    </inertial>
-  </link>
-
-  <!-- Revolute Pan Joint (Z-axis rotation: -180 deg to +180 deg) -->
-  <joint name="camera_pan_joint" type="revolute">
-    <parent link="camera_mast_link"/>
-    <child link="camera_pan_plate_link"/>
-    <origin xyz="0 0 ${mast_height}" rpy="0 0 0"/>
-    <axis xyz="0 0 1"/>
-    <limit lower="-3.14159265" upper="3.14159265" effort="10.0" velocity="3.14159"/>
-    <dynamics damping="0.1" friction="0.05"/>
-  </joint>
-
-  <gazebo reference="camera_pan_plate_link">
-    <material>
-      <ambient>0.75 0.77 0.80 1.0</ambient>
-      <diffuse>0.80 0.82 0.85 1.0</diffuse>
-      <specular>0.4 0.4 0.4 1.0</specular>
-    </material>
-  </gazebo>
-
+  <!-- ================= FRONT-MOUNTED ZED 2i CAMERA (FIXED, NO TILT) ================= -->
   <!-- ZED 2i Stereo Camera Bar (175mm wide, 30mm high, 33mm deep) -->
   <link name="camera_link">
     <visual>
@@ -339,10 +260,10 @@
   </link>
 
   <joint name="camera_joint" type="fixed">
-    <parent link="camera_pan_plate_link"/>
+    <parent link="base_link"/>
     <child link="camera_link"/>
-    <!-- Mounted on rotating plate, tilted downward ~20 degrees (camera_pitch) -->
-    <origin xyz="0.02 0 ${pan_plate_height + 0.02}" rpy="0 ${camera_pitch} 0"/>
+    <!-- Mounted fixed on upper front face of chassis box with zero tilt -->
+    <origin xyz="${camera_mount_x} 0 ${camera_mount_z}" rpy="0 ${camera_pitch} 0"/>
   </joint>
 
   <!-- ROS Standard Optical Frame (Z Forward, X Right, Y Down) -->
@@ -450,18 +371,6 @@
     <joint name="rear_right_leg_joint">
       <state_interface name="position"/>
       <state_interface name="velocity"/>
-    </joint>
-    <!-- Active Camera Turntable Pan Joint -->
-    <joint name="camera_pan_joint">
-      <command_interface name="position">
-        <param name="min">-3.14159265</param>
-        <param name="max">3.14159265</param>
-      </command_interface>
-      <state_interface name="position">
-        <param name="initial_value">0.0</param>
-      </state_interface>
-      <state_interface name="velocity"/>
-      <param name="position_proportional_gain">20.0</param>
     </joint>
   </ros2_control>
 

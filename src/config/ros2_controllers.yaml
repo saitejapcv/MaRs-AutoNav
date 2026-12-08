@@ -9,9 +9,6 @@ controller_manager:
     diff_drive_base_controller:
       type: diff_drive_controller/DiffDriveController
 
-    camera_pan_controller:
-      type: position_controllers/JointGroupPositionController
-
 # -------------------------------------------------------------
 # 4WD Paired Skid-Steer Controller Configuration
 # -------------------------------------------------------------
@@ -64,12 +61,3 @@ diff_drive_base_controller:
     angular.z.has_acceleration_limits: true
     angular.z.max_acceleration: 2.0
     angular.z.has_jerk_limits: false
-
-# -------------------------------------------------------------
-# Active Camera Turntable Pan Controller
-# -------------------------------------------------------------
-camera_pan_controller:
-  ros__parameters:
-    use_sim_time: true
-    joints:
-      - camera_pan_joint

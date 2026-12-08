@@ -27,7 +27,6 @@ from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped, Twist
 from nav2_msgs.action import BackUp, NavigateToPose, Spin
 from nav_msgs.msg import OccupancyGrid
-from std_msgs.msg import String
 from tf2_ros import Buffer, TransformListener
 
 
@@ -61,7 +60,6 @@ class MissionManager(Node):
         self.declare_parameter('berm_yaw', 3.14159)
         self.declare_parameter('excavation_stub_sec', 2.0)
         self.declare_parameter('dump_stub_sec', 2.0)
-        self.declare_parameter('use_camera_pan', False)
         self.declare_parameter('nav_timeout_sec', 180.0)
         self.declare_parameter('reverse_exit_x', 1.95)
         self.declare_parameter('reverse_speed_mps', 0.36)
@@ -80,7 +78,6 @@ class MissionManager(Node):
         self.berm_yaw = float(self.get_parameter('berm_yaw').value)
         self.exc_stub_sec = float(self.get_parameter('excavation_stub_sec').value)
         self.dump_stub_sec = float(self.get_parameter('dump_stub_sec').value)
-        self.use_camera_pan = bool(self.get_parameter('use_camera_pan').value)
         self.nav_timeout = float(self.get_parameter('nav_timeout_sec').value)
         self.reverse_exit_x = float(self.get_parameter('reverse_exit_x').value)
         self.reverse_speed = float(self.get_parameter('reverse_speed_mps').value)
@@ -90,7 +87,6 @@ class MissionManager(Node):
         self.nav_client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
         self.backup_client = ActionClient(self, BackUp, '/backup')
         self.spin_client = ActionClient(self, Spin, '/spin')
-        self.pub_pan_preset = self.create_publisher(String, '/camera/pan_preset', 10)
         self.pub_cmd_vel = self.create_publisher(Twist, '/cmd_vel_nav', 10)
 
         self.tf_buffer = Buffer()
@@ -161,14 +157,6 @@ class MissionManager(Node):
         for _ in range(3):
             self.pub_cmd_vel.publish(stop_msg)
             rclpy.spin_once(self, timeout_sec=0.02)
-
-    def set_camera_preset(self, preset: str):
-        if not self.use_camera_pan:
-            return
-        msg = String()
-        msg.data = preset
-        self.pub_pan_preset.publish(msg)
-        self.get_logger().info(f'[CAMERA PAN] Preset requested: {preset}')
 
     def navigate_to(self, label: str, x: float, y: float, yaw: float, record_path: bool = False) -> bool:
         self.get_logger().info(
@@ -442,7 +430,6 @@ class MissionManager(Node):
         )
         self.get_logger().info('==============================================================')
 
-        self.set_camera_preset('forward')
         self.get_logger().info('[RULE GATE] MCJ Verbal Autonomy Declaration confirmed. Going hands-free.')
 
         for cycle in range(1, self.num_cycles + 1):
