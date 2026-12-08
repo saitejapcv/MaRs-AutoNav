@@ -46,16 +46,28 @@ controller_server:
       yaw_goal_tolerance: 0.30
       transform_tolerance: 0.2
 
-    # Regulated Pure Pursuit Controller: Sand-adapted smooth curvature control
-    # Paired with SmacPlannerHybrid DUBIN paths (cusp-free forward curves + goal heading align)
+    # Rotation Shim + Regulated Pure Pursuit Controller:
+    # - 0 to 45 deg: use normal controller (RPPC forward)
+    # - 45 to 135 deg: spot turn in place until within 26 deg
+    # - 135 to 180 deg: skip spot turn, use normal controller (RPPC reverse)
     FollowPath:
-      plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      plugin: "nav2_rotation_shim_controller::RotationShimController"
+      primary_controller: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
+      angular_dist_threshold: 0.7854       # 45 deg: spot-turn entry
+      max_angular_dist_threshold: 2.3562   # 135 deg: above this, pass directly to RPPC reverse
+      angular_disengage_threshold: 0.45    # ~26 deg: spot-turn exit
+      forward_sampling_distance: 0.50
+      rotate_to_heading_angular_vel: 0.65
+      max_angular_accel: 2.0
+      simulate_ahead_time: 0.6
+      rotate_to_goal_heading: false
+      closed_loop: true
+
       desired_linear_vel: 0.45
       lookahead_dist: 0.50
       min_lookahead_dist: 0.35
       max_lookahead_dist: 0.80
       lookahead_time: 1.5
-      rotate_to_heading_angular_vel: 0.65
       transform_tolerance: 0.3
       use_velocity_scaled_lookahead_dist: false
       min_approach_linear_vel: 0.15
@@ -66,10 +78,8 @@ controller_server:
       use_cost_regulated_linear_velocity_scaling: true
       regulated_linear_scaling_min_radius: 0.65
       regulated_linear_scaling_min_speed: 0.20
-      use_rotate_to_heading: true
-      allow_reversing: false
-      rotate_to_heading_min_angle: 1.35
-      max_angular_accel: 2.0
+      use_rotate_to_heading: false
+      allow_reversing: true
       max_linear_accel: 1.2
 
 planner_server:
@@ -89,7 +99,7 @@ planner_server:
       max_iterations: 1000000            # Ample search space to prevent early timeouts
       max_on_approach_iterations: 1000
       max_planning_time: 2.0             # Max planning budget (seconds)
-      motion_model_for_search: "DUBIN"   # Cusp-free smooth forward curves (prevents 1Hz replan oscillation)
+      motion_model_for_search: "REEDS_SHEPP" # Allows forward curves + reverse starts (>135 deg shim bypass)
       angle_quantization_bins: 72        # 5-degree angular bins for fine heading discretization
       minimum_turning_radius: 0.40       # 40cm turning radius gives clearance in tight corridors while limiting trenching
       reverse_penalty: 1.8               # Prefer forward travel, while allowing clean reverse exits from tight zones
