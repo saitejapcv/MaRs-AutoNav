@@ -3,7 +3,7 @@ import math
 import numpy as np
 import os
 
-def generate_cleated_wheel(output_path, radius=0.15, width=0.11, num_cleats=16, cleat_height=0.015):
+def generate_cleated_wheel(output_path, radius=0.15, width=0.10, num_cleats=16, cleat_height=0.015):
     """
     Generates a 3D cylindrical sand wheel with chevron / paddle cleats
     along the perimeter, matching the physical rover's wheels.

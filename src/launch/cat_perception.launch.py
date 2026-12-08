@@ -26,16 +26,17 @@ def generate_launch_description():
             'input_cloud_topic': '/depth_camera/points',
             'base_frame': 'base_footprint',
             'map_frame': 'map',
-            'boulder_threshold_z': 0.08,
-            'crater_threshold_z': -0.08,
+            'boulder_threshold_z': 0.09,
+            'crater_threshold_z': -0.10,
             'min_range': 0.40,
-            'max_range': 3.50,
+            'max_range': 2.80,
             'voxel_size': 0.04,
             'arena_length_x': 9.0,
             'arena_width_y': 5.0,
             'wall_crop_margin': 0.25,
             'wall_height_ceiling': 0.40,
-            'virtual_wall_buffer': 0.45
+            'virtual_wall_buffer': 0.04,
+            'enable_zone_divider': False
         }]
     )
 

@@ -15,6 +15,7 @@ bt_navigator:
     default_server_timeout: 20
     wait_for_service_timeout: 1000
     action_server_result_timeout: 900.0
+    default_nav_to_pose_bt_xml: "nav2_sand_bt.xml"
     navigators: ["navigate_to_pose", "navigate_through_poses"]
     navigate_to_pose:
       plugin: "nav2_bt_navigator/NavigateToPoseNavigator"
@@ -24,48 +25,50 @@ bt_navigator:
 controller_server:
   ros__parameters:
     use_sim_time: true
-    controller_frequency: 20.0
+    controller_frequency: 10.0
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.5
     min_theta_velocity_threshold: 0.001
-    failure_tolerance: 0.3
+    failure_tolerance: 2.5
     progress_checker_plugin: "progress_checker"
     goal_checker_plugins: ["general_goal_checker"]
     controller_plugins: ["FollowPath"]
 
     progress_checker:
       plugin: "nav2_controller::SimpleProgressChecker"
-      required_movement_radius: 0.2
-      movement_time_allowance: 10.0
+      required_movement_radius: 0.15
+      movement_time_allowance: 15.0
 
     general_goal_checker:
       stateful: true
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.20
-      yaw_goal_tolerance: 0.25
+      xy_goal_tolerance: 0.25
+      yaw_goal_tolerance: 0.30
       transform_tolerance: 0.2
 
     # Regulated Pure Pursuit Controller: Sand-adapted smooth curvature control
+    # Paired with SmacPlannerHybrid DUBIN paths (cusp-free forward curves + goal heading align)
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
-      desired_linear_vel: 0.40
-      lookahead_dist: 0.75
-      min_lookahead_dist: 0.40
-      max_lookahead_dist: 1.20
+      desired_linear_vel: 0.45
+      lookahead_dist: 0.50
+      min_lookahead_dist: 0.35
+      max_lookahead_dist: 0.80
       lookahead_time: 1.5
-      rotate_to_heading_angular_vel: 0.40
-      transform_tolerance: 0.2
+      rotate_to_heading_angular_vel: 0.65
+      transform_tolerance: 0.3
       use_velocity_scaled_lookahead_dist: false
-      min_approach_linear_vel: 0.10
+      min_approach_linear_vel: 0.15
       approach_velocity_scaling_dist: 0.60
       use_collision_detection: true
-      max_allowed_time_to_collision_up_to_fast_stop: 1.0
+      max_allowed_time_to_collision_up_to_carrot: 0.15
       use_regulated_linear_velocity_scaling: true
       use_cost_regulated_linear_velocity_scaling: true
-      regulated_linear_scaling_min_radius: 0.80
-      regulated_linear_scaling_min_speed: 0.12
+      regulated_linear_scaling_min_radius: 0.65
+      regulated_linear_scaling_min_speed: 0.20
       use_rotate_to_heading: true
-      rotate_to_heading_min_angle: 0.50
+      allow_reversing: false
+      rotate_to_heading_min_angle: 1.35
       max_angular_accel: 2.0
       max_linear_accel: 1.2
 
@@ -73,16 +76,54 @@ planner_server:
   ros__parameters:
     use_sim_time: true
     planner_plugins: ["GridBased"]
-    expected_planner_frequency: 5.0
+    expected_planner_frequency: 1.0
 
+    # Smac Hybrid-A* Planner: SE(2) continuous curvature motion planning
+    # Enforces minimum turning radius and full footprint collision checking on loose sand
     GridBased:
-      plugin: "nav2_navfn_planner/NavfnPlanner"
-      tolerance: 0.30
-      use_astar: true
+      plugin: "nav2_smac_planner/SmacPlannerHybrid"
+      downsample_costmap: false          # Arena is 10m x 6m; full 5cm resolution gives maximum accuracy
+      downsampling_factor: 1
+      tolerance: 0.25                    # Goal tolerance in meters
       allow_unknown: false
+      max_iterations: 1000000            # Ample search space to prevent early timeouts
+      max_on_approach_iterations: 1000
+      max_planning_time: 2.0             # Max planning budget (seconds)
+      motion_model_for_search: "DUBIN"   # Cusp-free smooth forward curves (prevents 1Hz replan oscillation)
+      angle_quantization_bins: 72        # 5-degree angular bins for fine heading discretization
+      minimum_turning_radius: 0.40       # 40cm turning radius gives clearance in tight corridors while limiting trenching
+      reverse_penalty: 1.8               # Prefer forward travel, while allowing clean reverse exits from tight zones
+      change_penalty: 0.20               # Penalize shifting gear between forward and reverse
+      non_straight_penalty: 1.20         # Mild penalty on steering to prefer straight paths
+      cost_penalty: 3.0                  # Strongly steer away from high-cost inflation zones
+      retrospective_penalty: 0.015
+      lookup_table_size: 20.0            # Precomputed distance heuristic table (meters)
+      cache_obstacle_heuristic: true
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 3.0
+      smooth_path: true                  # Internal conjugate gradient trajectory smoother
+      smoother:
+        max_iterations: 1000
+        w_smooth: 0.3
+        w_data: 0.2
+        tolerance: 1.0e-10
+        do_refinement: true
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: true
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      w_data: 0.2
+      w_smooth: 0.3
+      do_refinement: true
 
 behavior_server:
   ros__parameters:
+    use_sim_time: true
     costmap_topic: local_costmap/costmap_raw
     footprint_topic: local_costmap/published_footprint
     cycle_frequency: 10.0
@@ -96,8 +137,8 @@ behavior_server:
     global_frame: odom
     robot_base_frame: base_footprint
     transform_timeout: 0.2
-    simulate_ahead_time: 1.5
-    max_rotational_vel: 0.40
+    simulate_ahead_time: 0.6
+    max_rotational_vel: 0.45
     min_rotational_vel: 0.10
     rotational_acc_lim: 1.0
 
@@ -113,8 +154,8 @@ local_costmap:
       width: 4
       height: 4
       resolution: 0.04
-      footprint: "[ [0.59, 0.44], [0.59, -0.44], [-0.59, -0.44], [-0.59, 0.44] ]"
-      plugins: ["obstacle_layer", "inflation_layer"]
+      footprint: "[ [0.57, 0.37], [0.57, -0.37], [-0.57, -0.37], [-0.57, 0.37] ]"
+      plugins: ["obstacle_layer", "virtual_boundary_layer", "inflation_layer"]
       
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
@@ -127,13 +168,27 @@ local_costmap:
           clearing: false
           marking: true
           data_type: "PointCloud2"
-          raytrace_max_range: 4.0
-          obstacle_max_range: 3.5
+          raytrace_max_range: 13.0
+          obstacle_max_range: 12.0
+
+      virtual_boundary_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        observation_sources: virtual_boundary
+        virtual_boundary:
+          topic: /hazards/virtual_boundary
+          max_obstacle_height: 2.0
+          min_obstacle_height: -0.1
+          clearing: false
+          marking: true
+          data_type: "PointCloud2"
+          raytrace_max_range: 13.0
+          obstacle_max_range: 12.0
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.5
-        inflation_radius: 0.70
+        cost_scaling_factor: 5.0
+        inflation_radius: 0.45
       always_send_full_costmap: true
 
 global_costmap:
@@ -144,7 +199,7 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_footprint
       use_sim_time: true
-      footprint: "[ [0.59, 0.44], [0.59, -0.44], [-0.59, -0.44], [-0.59, 0.44] ]"
+      footprint: "[ [0.57, 0.37], [0.57, -0.37], [-0.57, -0.37], [-0.57, 0.37] ]"
       width: 10
       height: 6
       origin_x: -0.5
@@ -164,8 +219,8 @@ global_costmap:
           clearing: false
           marking: true
           data_type: "PointCloud2"
-          raytrace_max_range: 4.5
-          obstacle_max_range: 4.0
+          raytrace_max_range: 13.0
+          obstacle_max_range: 12.0
 
       virtual_boundary_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
@@ -178,13 +233,13 @@ global_costmap:
           clearing: false
           marking: true
           data_type: "PointCloud2"
-          raytrace_max_range: 12.0
-          obstacle_max_range: 10.0
+          raytrace_max_range: 13.0
+          obstacle_max_range: 12.0
 
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.5
-        inflation_radius: 0.75
+        cost_scaling_factor: 5.0
+        inflation_radius: 0.45
       always_send_full_costmap: true
 
 waypoint_follower:

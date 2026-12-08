@@ -114,11 +114,18 @@ def generate_launch_description():
         output='screen'
     )
     
+    spawn_camera_pan = Node(
+        package='controller_manager',
+        executable='spawner',
+        arguments=['camera_pan_controller', '--controller-manager', '/controller_manager'],
+        output='screen'
+    )
+    
     # Chaining the controller spawners to prevent race conditions
     delay_diff_drive_spawner = RegisterEventHandler(
         event_handler=OnProcessExit(
             target_action=spawn_broadcaster,
-            on_exit=[spawn_diff_drive],
+            on_exit=[spawn_diff_drive, spawn_camera_pan],
         )
     )
     

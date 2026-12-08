@@ -207,16 +207,11 @@ class ArucoLocalizerNode(Node):
         cam_mat, dist_coeff = self.get_camera_intrinsics()
         debug_img = cv_img.copy() if self.publish_debug else None
 
-        # Look up transform from base_footprint to camera_optical_link
+        # Look up dynamic transform from base_footprint to camera_optical_link (accounts for pan angle)
         t_base_cam = self.lookup_transform(self.base_frame, self.camera_frame, msg.header.stamp)
         if t_base_cam is None:
-            # Fallback to static values if TF buffer is not ready yet
-            t_base_cam = np.eye(4)
-            # Mast (0.21, 0, 0.64) + pitch 20 deg + optical frame rotation
-            r_pitch = R.from_euler('y', 0.35).as_matrix()
-            r_opt = R.from_euler('xyz', [-math.pi/2, 0, -math.pi/2]).as_matrix()
-            t_base_cam[:3, :3] = r_pitch @ r_opt
-            t_base_cam[:3, 3] = [0.21, 0.0, 0.64]
+            # TF tree between base and camera not available yet, skip this frame
+            return
 
         # Process each detected tag
         candidate_base_poses = []

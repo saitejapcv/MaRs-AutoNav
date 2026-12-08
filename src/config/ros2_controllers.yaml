@@ -9,6 +9,9 @@ controller_manager:
     diff_drive_base_controller:
       type: diff_drive_controller/DiffDriveController
 
+    camera_pan_controller:
+      type: position_controllers/JointGroupPositionController
+
 # -------------------------------------------------------------
 # 4WD Paired Skid-Steer Controller Configuration
 # -------------------------------------------------------------
@@ -25,7 +28,7 @@ diff_drive_base_controller:
       - rear_right_wheel_joint
 
     # Rover geometry (from cat_rover_properties.xacro)
-    wheel_separation: 0.76  # Track width (0.38 * 2)
+    wheel_separation: 0.632 # Track width 632 mm
     wheel_radius: 0.15      # 15 cm radius
 
     # Effective track width multiplier for sand skid-steer
@@ -61,3 +64,12 @@ diff_drive_base_controller:
     angular.z.has_acceleration_limits: true
     angular.z.max_acceleration: 2.0
     angular.z.has_jerk_limits: false
+
+# -------------------------------------------------------------
+# Active Camera Turntable Pan Controller
+# -------------------------------------------------------------
+camera_pan_controller:
+  ros__parameters:
+    use_sim_time: true
+    joints:
+      - camera_pan_joint

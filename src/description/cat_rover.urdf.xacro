@@ -102,28 +102,28 @@
     <link name="${prefix}_leg_link">
       <visual>
         <!-- Cylinder oriented along the diagonal direction -->
-        <origin xyz="${x_sign * 0.10} ${y_sign * 0.10} -0.115" rpy="${y_sign * 0.62} ${-x_sign * 0.62} 0"/>
+        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="${y_sign * 0.401} ${-x_sign * 0.620} 0"/>
         <geometry>
-          <cylinder radius="${leg_radius}" length="0.36"/>
+          <cylinder radius="${leg_radius}" length="0.433"/>
         </geometry>
         <material name="aluminum_silver"/>
       </visual>
       <!-- Wheel Mount Bracket at bottom of leg -->
       <visual>
-        <origin xyz="${x_sign * 0.20} ${y_sign * 0.20} -0.23" rpy="0 0 0"/>
+        <origin xyz="${x_sign * leg_ext_x} ${y_sign * leg_ext_y} ${leg_drop_z}" rpy="0 0 0"/>
         <geometry>
           <box size="0.08 0.06 0.08"/>
         </geometry>
         <material name="matte_black"/>
       </visual>
       <collision>
-        <origin xyz="${x_sign * 0.10} ${y_sign * 0.10} -0.115" rpy="${y_sign * 0.62} ${-x_sign * 0.62} 0"/>
+        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="${y_sign * 0.401} ${-x_sign * 0.620} 0"/>
         <geometry>
-          <cylinder radius="${leg_radius}" length="0.36"/>
+          <cylinder radius="${leg_radius}" length="0.433"/>
         </geometry>
       </collision>
       <inertial>
-        <origin xyz="${x_sign * 0.10} ${y_sign * 0.10} -0.115" rpy="0 0 0"/>
+        <origin xyz="${x_sign * (leg_ext_x / 2.0)} ${y_sign * (leg_ext_y / 2.0)} ${leg_drop_z / 2.0}" rpy="0 0 0"/>
         <mass value="${leg_mass}"/>
         <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.005"/>
       </inertial>
@@ -133,7 +133,7 @@
     <joint name="${prefix}_leg_joint" type="prismatic">
       <parent link="base_link"/>
       <child link="${prefix}_leg_link"/>
-      <origin xyz="${x_sign * (chassis_length/2.0 - 0.05)} ${y_sign * (chassis_width/2.0 - 0.03)} 0" rpy="0 0 0"/>
+      <origin xyz="${x_sign * leg_mount_x} ${y_sign * leg_mount_y} 0" rpy="0 0 0"/>
       <axis xyz="0 0 1"/>
       <limit lower="-0.28" upper="0.08" effort="1200.0" velocity="2.0"/>
       <dynamics damping="25.0" friction="0.05"/>
@@ -183,7 +183,7 @@
     <joint name="${prefix}_wheel_joint" type="continuous">
       <parent link="${prefix}_leg_link"/>
       <child link="${prefix}_wheel_link"/>
-      <origin xyz="${x_sign * 0.20} ${y_sign * 0.20} -0.23" rpy="-1.5708 0 0"/>
+      <origin xyz="${x_sign * leg_ext_x} ${y_sign * leg_ext_y} ${leg_drop_z}" rpy="-1.5708 0 0"/>
       <axis xyz="0 0 1"/>
       <limit effort="80.0" velocity="12.0"/>
       <dynamics damping="0.1" friction="0.05"/>
@@ -251,6 +251,57 @@
     <origin xyz="${chassis_length/2.0 - 0.08} 0 0.006" rpy="0 0 0"/>
   </joint>
 
+  <!-- ================= ROTATING CAMERA PAN MECHANISM ================= -->
+  <!-- Turntable Plate at Mast Head for 360-degree Situational Awareness & Backside ArUco Tracking -->
+  <link name="camera_pan_plate_link">
+    <visual>
+      <origin xyz="0 0 ${pan_plate_height / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${pan_plate_radius}" length="${pan_plate_height}"/>
+      </geometry>
+      <material name="aluminum_silver"/>
+    </visual>
+    <!-- Servo Turntable Hub Visual -->
+    <visual>
+      <origin xyz="0 0 ${pan_plate_height + 0.0075}" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.022" length="0.015"/>
+      </geometry>
+      <material name="matte_black"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${pan_plate_height / 2.0}" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="${pan_plate_radius}" length="${pan_plate_height}"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${pan_plate_height / 2.0}" rpy="0 0 0"/>
+      <mass value="${pan_plate_mass}"/>
+      <inertia ixx="${(pan_plate_mass/12.0) * (3*pan_plate_radius*pan_plate_radius + pan_plate_height*pan_plate_height)}" ixy="0" ixz="0"
+               iyy="${(pan_plate_mass/12.0) * (3*pan_plate_radius*pan_plate_radius + pan_plate_height*pan_plate_height)}" iyz="0"
+               izz="${0.5 * pan_plate_mass * pan_plate_radius * pan_plate_radius}"/>
+    </inertial>
+  </link>
+
+  <!-- Revolute Pan Joint (Z-axis rotation: -180 deg to +180 deg) -->
+  <joint name="camera_pan_joint" type="revolute">
+    <parent link="camera_mast_link"/>
+    <child link="camera_pan_plate_link"/>
+    <origin xyz="0 0 ${mast_height}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265" upper="3.14159265" effort="10.0" velocity="3.14159"/>
+    <dynamics damping="0.1" friction="0.05"/>
+  </joint>
+
+  <gazebo reference="camera_pan_plate_link">
+    <material>
+      <ambient>0.75 0.77 0.80 1.0</ambient>
+      <diffuse>0.80 0.82 0.85 1.0</diffuse>
+      <specular>0.4 0.4 0.4 1.0</specular>
+    </material>
+  </gazebo>
+
   <!-- ZED 2i Stereo Camera Bar (175mm wide, 30mm high, 33mm deep) -->
   <link name="camera_link">
     <visual>
@@ -288,10 +339,10 @@
   </link>
 
   <joint name="camera_joint" type="fixed">
-    <parent link="camera_mast_link"/>
+    <parent link="camera_pan_plate_link"/>
     <child link="camera_link"/>
-    <!-- Tilted downward ~20 degrees (camera_pitch) to inspect terrain 0.5m-3.5m ahead -->
-    <origin xyz="0.02 0 ${mast_height}" rpy="0 ${camera_pitch} 0"/>
+    <!-- Mounted on rotating plate, tilted downward ~20 degrees (camera_pitch) -->
+    <origin xyz="0.02 0 ${pan_plate_height + 0.02}" rpy="0 ${camera_pitch} 0"/>
   </joint>
 
   <!-- ROS Standard Optical Frame (Z Forward, X Right, Y Down) -->
@@ -399,6 +450,18 @@
     <joint name="rear_right_leg_joint">
       <state_interface name="position"/>
       <state_interface name="velocity"/>
+    </joint>
+    <!-- Active Camera Turntable Pan Joint -->
+    <joint name="camera_pan_joint">
+      <command_interface name="position">
+        <param name="min">-3.14159265</param>
+        <param name="max">3.14159265</param>
+      </command_interface>
+      <state_interface name="position">
+        <param name="initial_value">0.0</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+      <param name="position_proportional_gain">20.0</param>
     </joint>
   </ros2_control>
 

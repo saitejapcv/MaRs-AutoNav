@@ -5,11 +5,13 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.substitutions import LaunchConfiguration
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
+from nav2_common.launch import RewrittenYaml
 
 def generate_launch_description():
     pkg_path = get_package_share_directory('caterpillar_challenge')
     nav2_bringup_dir = get_package_share_directory('nav2_bringup')
     nav2_params_file = os.path.join(pkg_path, 'config', 'nav2_params.yaml')
+    sand_bt_xml = os.path.join(pkg_path, 'behavior_trees', 'nav2_sand_bt.xml')
 
     use_sim_time = LaunchConfiguration('use_sim_time', default='true')
 
@@ -25,6 +27,12 @@ def generate_launch_description():
         description='Full path to Nav2 parameter file'
     )
 
+    configured_params = RewrittenYaml(
+        source_file=LaunchConfiguration('params_file'),
+        param_rewrites={'default_nav_to_pose_bt_xml': sand_bt_xml},
+        convert_types=True
+    )
+
     # Include Nav2 standard navigation bringup
     nav2_navigation = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -32,7 +40,7 @@ def generate_launch_description():
         ),
         launch_arguments={
             'use_sim_time': use_sim_time,
-            'params_file': LaunchConfiguration('params_file'),
+            'params_file': configured_params,
             'autostart': 'true',
             'use_composition': 'False'
         }.items()

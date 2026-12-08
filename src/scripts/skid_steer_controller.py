@@ -28,8 +28,8 @@ class SkidSteerController(Node):
 
         # Declare configurable parameters
         self.declare_parameter('wheel_radius', 0.15)         # 30 cm diameter wheels
-        self.declare_parameter('track_width', 0.76)          # 76 cm axle-to-axle track width
-        self.declare_parameter('wheelbase', 0.88)            # 88 cm wheelbase
+        self.declare_parameter('track_width', 0.632)         # 632 mm axle-to-axle track width
+        self.declare_parameter('wheelbase', 0.82511)         # 825.11 mm wheelbase
         self.declare_parameter('slip_multiplier', 1.35)      # Effective track width multiplier for sand
         self.declare_parameter('cmd_timeout', 0.5)           # Watchdog timeout in seconds
         self.declare_parameter('publish_tf', False)          # EKF (robot_localization) handles odom->base_footprint

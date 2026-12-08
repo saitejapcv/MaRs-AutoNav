@@ -24,7 +24,7 @@ from rclpy.duration import Duration
 from rclpy.time import Time
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
-from sensor_msgs.msg import PointCloud2
+from sensor_msgs.msg import Imu, PointCloud2
 from std_msgs.msg import Header
 import sensor_msgs_py.point_cloud2 as pc2
 
@@ -55,16 +55,17 @@ class TerrainHazardFilterNode(Node):
         self.declare_parameter('input_cloud_topic', '/depth_camera/points')
         self.declare_parameter('base_frame', 'base_footprint')
         self.declare_parameter('map_frame', 'map')
-        self.declare_parameter('boulder_threshold_z', 0.10)   # +10 cm above sand ground
+        self.declare_parameter('boulder_threshold_z', 0.09)   # +9 cm above sand ground
         self.declare_parameter('crater_threshold_z', -0.10)   # -10 cm below sand ground
         self.declare_parameter('min_range', 0.40)             # Ignore points closer than 40cm
-        self.declare_parameter('max_range', 3.50)             # Ignore points beyond 3.5m ahead
+        self.declare_parameter('max_range', 2.80)             # Ignore points beyond 2.8m ahead (high depth precision)
         self.declare_parameter('voxel_size', 0.04)            # 4 cm voxel resolution
         self.declare_parameter('arena_length_x', 9.0)         # 9.0m arena length
         self.declare_parameter('arena_width_y', 5.0)          # 5.0m arena width
         self.declare_parameter('wall_crop_margin', 0.25)      # 25cm wall exclusion filter
         self.declare_parameter('wall_height_ceiling', 0.40)   # Drop points above 40cm height
-        self.declare_parameter('virtual_wall_buffer', 0.45)   # 45cm virtual keepout cushion
+        self.declare_parameter('virtual_wall_buffer', 0.08)   # 8cm virtual keepout inner margin
+        self.declare_parameter('enable_zone_divider', False)  # Optional virtual divider between Start & Construction
 
         self.input_topic = self.get_parameter('input_cloud_topic').value
         self.base_frame = self.get_parameter('base_frame').value
@@ -79,6 +80,7 @@ class TerrainHazardFilterNode(Node):
         self.wall_crop = float(self.get_parameter('wall_crop_margin').value)
         self.wall_ceiling = float(self.get_parameter('wall_height_ceiling').value)
         self.virtual_buffer = float(self.get_parameter('virtual_wall_buffer').value)
+        self.enable_zone_divider = bool(self.get_parameter('enable_zone_divider').value)
 
         # ---------------- TF Setup ----------------
         self.tf_buffer = Buffer()
@@ -93,6 +95,16 @@ class TerrainHazardFilterNode(Node):
 
         self.sub_cloud = self.create_subscription(
             PointCloud2, self.input_topic, self.cloud_callback, qos_sub
+        )
+
+        # 6-DOF IMU Roll/Pitch Compensation (prevents suspension sag/pitch from creating false craters)
+        self.imu_tilt_rot = np.eye(3)
+        self.imu_roll = 0.0
+        self.imu_pitch = 0.0
+        self.has_imu = False
+        self.start_sim_time = None
+        self.sub_imu = self.create_subscription(
+            Imu, '/imu/data', self.imu_callback, qos_sub
         )
 
         # Hazard Publishers for Nav2 Costmaps
@@ -153,18 +165,29 @@ class TerrainHazardFilterNode(Node):
                 pts.append([lx - buffer, y, z])
                 pts.append([lx - buffer * 0.5, y, z])
 
-        # 5. Gap Divider Barrier: Non-traversable separation between Starting & Construction zones
-        # Start Zone: X in [0, 2], Y in [3, 5]; Construction: X in [0, 2], Y in [0, 1.5]
-        # Barrier at gap Y in [1.5, 3.0], X in [0.0, 1.8]
-        for y in np.arange(1.5, 3.0, step):
-            for x in np.arange(0.0, 1.8, step):
-                for z in [0.05, 0.15]:
-                    pts.append([x, y, z])
+        # 5. Optional Gap Divider Barrier between Starting & Construction zones
+        if self.enable_zone_divider:
+            for y in np.arange(1.5, 3.0, step):
+                for x in np.arange(0.0, 1.8, step):
+                    for z in [0.05, 0.15]:
+                        pts.append([x, y, z])
 
         pts_arr = np.array(pts, dtype=np.float32)
         header = Header()
         header.frame_id = self.map_frame
         return pc2.create_cloud_xyz32(header, pts_arr)
+
+    def imu_callback(self, msg: Imu):
+        """Extracts gravity-aligned roll and pitch (zero yaw/compass dependency)."""
+        q = [msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w]
+        if np.linalg.norm(q) < 1e-6:
+            return
+        # Intrinsic ZYX Euler -> [yaw, pitch, roll]
+        _, pitch, roll = R.from_quat(q).as_euler('ZYX')
+        self.imu_roll = float(roll)
+        self.imu_pitch = float(pitch)
+        self.imu_tilt_rot = R.from_euler('ZYX', [0.0, self.imu_pitch, self.imu_roll]).as_matrix()
+        self.has_imu = True
 
     def publish_virtual_boundary(self):
         """Periodically publishes virtual keepout perimeter for Nav2 costmaps."""
@@ -180,16 +203,32 @@ class TerrainHazardFilterNode(Node):
         if len(pts_cam) == 0:
             return
 
+        # Wait for IMU and suspension to settle (2.5s) before populating global costmap
+        now_sec = self.get_clock().now().nanoseconds * 1e-9
+        if self.start_sim_time is None:
+            self.start_sim_time = now_sec
+        if not self.has_imu or (now_sec - self.start_sim_time) < 2.5:
+            return
+
+        # Ignore pitch/roll bounce frames (> 4 deg) to prevent ground-plane false positives
+        if abs(self.imu_roll) > 0.07 or abs(self.imu_pitch) > 0.07:
+            return
+
         # 2. Lookup transform: base_footprint -> camera_link (or sensor link)
         t_base_cam = self.lookup_matrix(self.base_frame, msg.header.frame_id, msg.header.stamp)
         if t_base_cam is None:
             return
 
-        # Transform points to base_footprint frame
+        # Transform points to base_footprint frame and level using IMU roll/pitch
         pts_base = pts_cam @ t_base_cam[:3, :3].T + t_base_cam[:3, 3]
+        pts_base = pts_base @ self.imu_tilt_rot.T
 
-        # 3. Range Gating ahead of rover (in base_footprint: X is forward, Y is lateral)
-        range_mask = (pts_base[:, 0] >= self.min_range) & (pts_base[:, 0] <= self.max_range)
+        # 3. Omnidirectional Range Gating (Camera-relative depth & rover body exclusion)
+        # Allows terrain hazard filtering regardless of camera pan angle (0 to 360 deg)
+        cam_dist = np.linalg.norm(pts_cam, axis=1)
+        # Exclude rover's own wheels and chassis (825mm wheelbase + 300mm wheel dia -> +/-0.57m X, +/-0.37m Y + 5cm margin)
+        rover_clearance = (np.abs(pts_base[:, 0]) > 0.62) | (np.abs(pts_base[:, 1]) > 0.42)
+        range_mask = (cam_dist >= self.min_range) & (cam_dist <= self.max_range) & rover_clearance
         pts_base = pts_base[range_mask]
 
         if len(pts_base) == 0:
@@ -274,11 +313,16 @@ class TerrainHazardFilterNode(Node):
             self.pub_craters.publish(cloud_craters)
 
     def lookup_matrix(self, target_frame, source_frame, stamp):
-        """Looks up 4x4 transformation matrix between frames."""
+        """Looks up 4x4 transformation matrix at message timestamp (falls back to latest)."""
         try:
-            tf_stamped = self.tf_buffer.lookup_transform(
-                target_frame, source_frame, Time(), timeout=Duration(seconds=0.04)
-            )
+            try:
+                tf_stamped = self.tf_buffer.lookup_transform(
+                    target_frame, source_frame, Time.from_msg(stamp), timeout=Duration(seconds=0.04)
+                )
+            except Exception:
+                tf_stamped = self.tf_buffer.lookup_transform(
+                    target_frame, source_frame, Time(), timeout=Duration(seconds=0.02)
+                )
             t = [
                 tf_stamped.transform.translation.x,
                 tf_stamped.transform.translation.y,
