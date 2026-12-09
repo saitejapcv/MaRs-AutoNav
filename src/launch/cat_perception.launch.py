@@ -7,11 +7,25 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time', default='true')
+    input_cloud_topic = LaunchConfiguration('input_cloud_topic', default='/depth_camera/points')
+    imu_topic = LaunchConfiguration('imu_topic', default='/imu/data')
 
     declare_use_sim_time = DeclareLaunchArgument(
         'use_sim_time',
         default_value='true',
         description='Use simulation (Gazebo) clock if true'
+    )
+
+    declare_input_cloud_topic = DeclareLaunchArgument(
+        'input_cloud_topic',
+        default_value='/depth_camera/points',
+        description='3D PointCloud2 topic from depth camera'
+    )
+
+    declare_imu_topic = DeclareLaunchArgument(
+        'imu_topic',
+        default_value='/imu/data',
+        description='6-DOF IMU topic used for roll/pitch tilt compensation'
     )
 
     # Terrain Hazard Filter Node
@@ -23,7 +37,8 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'use_sim_time': use_sim_time,
-            'input_cloud_topic': '/depth_camera/points',
+            'input_cloud_topic': input_cloud_topic,
+            'imu_topic': imu_topic,
             'base_frame': 'base_footprint',
             'map_frame': 'map',
             'boulder_threshold_z': 0.09,
@@ -42,5 +57,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         declare_use_sim_time,
+        declare_input_cloud_topic,
+        declare_imu_topic,
         terrain_hazard_filter_node
     ])

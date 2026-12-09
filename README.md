@@ -15,6 +15,9 @@ source install/setup.bash
 # 2. Launch complete simulation, perception, localization & Nav2 stack
 ros2 launch caterpillar_challenge cat_simulation.launch.py
 
+# OR launch Real-Rover Competition Stack (encoderless ZED 2i VIO, use_sim_time:=false)
+ros2 launch caterpillar_challenge cat_real_rover.launch.py
+
 # 3. Run hands-free autonomous mission (1 cycle test or 2 cycles default)
 ros2 run caterpillar_challenge mission_manager.py --ros-args -p num_cycles:=1
 ```
@@ -26,10 +29,11 @@ In RViz, you can also use the **2D Goal Pose** tool (or press `G`) to send ad-ho
 ## File Overview
 
 ### 1. Launch Files (`src/launch/`)
-* **`cat_simulation.launch.py`**: Master launch file bringing up Ignition Gazebo arena, robot state publisher, controllers, localization, perception, Nav2, and RViz2.
+* **`cat_simulation.launch.py`**: Master simulation launch file bringing up Ignition Gazebo arena, robot state publisher, controllers, localization, perception, Nav2, and RViz2.
+* **`cat_real_rover.launch.py`**: Real-rover competition launch file (`use_sim_time:=false`) bringing up `robot_state_publisher`, encoderless ZED 2i VIO EKF + ArUco localization (`use_zed_vio:=true`), ZED hazard perception, Nav2, and optional RViz2 with configurable ZED topic arguments.
 * **`cat_navigation.launch.py`**: Nav2 stack bringup (`SmacPlannerHybrid` REEDS_SHEPP, custom `RotationShimController` wrapping `RegulatedPurePursuitController`, sand-adapted BT `nav2_sand_bt.xml`, costmaps, lifecycle manager, and `cmd_vel_relay`).
-* **`cat_localization.launch.py`**: State estimation bringup (`robot_localization` EKF node + `aruco_localizer`).
-* **`cat_perception.launch.py`**: Launches `terrain_hazard_filter` for crater/boulder detection and perimeter keepout generation.
+* **`cat_localization.launch.py`**: State estimation bringup (`robot_localization` EKF node + `aruco_localizer`); supports simulation wheel-odom mode (`use_zed_vio:=false` -> `ekf.yaml`) and real-rover ZED 2i VIO mode (`use_zed_vio:=true` -> `ekf_zed_vio.yaml`) with remappable topics.
+* **`cat_perception.launch.py`**: Launches `terrain_hazard_filter` for crater/boulder detection and perimeter keepout generation (configurable `input_cloud_topic` and `imu_topic`).
 * **`view_rover.launch.py`**: Standalone lightweight visualizer for inspecting rover URDF and TF frames in RViz.
 
 ### 2. Python Nodes (`src/scripts/`)
@@ -42,7 +46,8 @@ In RViz, you can also use the **2D Goal Pose** tool (or press `G`) to send ad-ho
 
 ### 3. Configuration (`src/config/`)
 * **`nav2_params.yaml`**: Nav2 configuration (`SmacPlannerHybrid` `REEDS_SHEPP` SE(2) planner with `0.40 m` min turning radius, custom `RotationShimController` wrapping `RegulatedPurePursuitController` with `0°–45°` forward / `45°–135°` spot-turn / `135°–180°` reverse handoff, `smoother_server`, `behavior_server`, and persistent `10 m × 6 m` global & `4 m × 4 m` rolling local costmaps).
-* **`ekf.yaml`**: `robot_localization` EKF fusing wheel speed ($v_x$) with IMU angular velocity ($\omega_z$) and acceleration ($a_x$); compass/magnetometer strictly disabled.
+* **`ekf.yaml`**: `robot_localization` EKF (simulation / wheel-encoder mode) fusing wheel speed ($v_x$) with IMU angular velocity ($\omega_z$) and acceleration ($a_x$); compass/magnetometer strictly disabled.
+* **`ekf_zed_vio.yaml`**: `robot_localization` EKF (real-rover encoderless competition mode) fusing ZED 2i Visual-Inertial Odometry ($v_x, v_y, \omega_z$) with IMU $\omega_z$ and $a_x$; requires ZED wrapper `publish_tf: false`.
 * **`ros2_controllers.yaml`**: `ros2_control` configuration for `joint_state_broadcaster` and `diff_drive_base_controller`.
 * **`cat_rover.rviz`**: Pre-configured RViz layout displaying arena costmaps, point clouds, TF tree, and the 2D Goal Pose tool.
 

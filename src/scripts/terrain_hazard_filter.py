@@ -53,6 +53,7 @@ class TerrainHazardFilterNode(Node):
             self.declare_parameter('use_sim_time', True)
 
         self.declare_parameter('input_cloud_topic', '/depth_camera/points')
+        self.declare_parameter('imu_topic', '/imu/data')
         self.declare_parameter('base_frame', 'base_footprint')
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('boulder_threshold_z', 0.09)   # +9 cm above sand ground
@@ -68,6 +69,7 @@ class TerrainHazardFilterNode(Node):
         self.declare_parameter('enable_zone_divider', False)  # Optional virtual divider between Start & Construction
 
         self.input_topic = self.get_parameter('input_cloud_topic').value
+        self.imu_topic = self.get_parameter('imu_topic').value
         self.base_frame = self.get_parameter('base_frame').value
         self.map_frame = self.get_parameter('map_frame').value
         self.boulder_z = float(self.get_parameter('boulder_threshold_z').value)
@@ -104,7 +106,7 @@ class TerrainHazardFilterNode(Node):
         self.has_imu = False
         self.start_sim_time = None
         self.sub_imu = self.create_subscription(
-            Imu, '/imu/data', self.imu_callback, qos_sub
+            Imu, self.imu_topic, self.imu_callback, qos_sub
         )
 
         # Hazard Publishers for Nav2 Costmaps
